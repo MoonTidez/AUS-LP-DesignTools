@@ -116,20 +116,20 @@
 
     <section class="group">
       <h2>Shape</h2>
-      <div class="field"><div class="field-head"><label for="count">Elements</label><span class="readout" id="countOut"></span></div>
+      <div class="field" data-ctl="count"><div class="field-head"><label for="count">Elements</label><span class="readout" id="countOut"></span></div>
         <div class="slider"><input type="range" id="count" min="1" max="12" step="1"></div></div>
-      <div class="field"><div class="field-head"><label for="shape" id="shapeLabel">Shape</label><span class="readout" id="shapeOut"></span></div>
+      <div class="field" data-ctl="shape"><div class="field-head"><label for="shape" id="shapeLabel">Shape</label><span class="readout" id="shapeOut"></span></div>
         <div class="slider"><input type="range" id="shape" min="0" max="1" step="0.01"></div></div>
-      <div class="field"><div class="field-head"><label for="zoom">Scale</label><span class="readout" id="zoomOut"></span></div>
+      <div class="field" data-ctl="zoom"><div class="field-head"><label for="zoom">Scale</label><span class="readout" id="zoomOut"></span></div>
         <div class="slider"><input type="range" id="zoom" min="0.4" max="2.5" step="0.01"></div></div>
-      <div class="field"><div class="field-head"><label for="rotation">Rotation</label><span class="readout" id="rotationOut"></span></div>
+      <div class="field" data-ctl="rotation"><div class="field-head"><label for="rotation">Rotation</label><span class="readout" id="rotationOut"></span></div>
         <div class="slider"><input type="range" id="rotation" min="-180" max="180" step="1"></div></div>
-      <div class="field"><div class="field-head"><label for="warp">Warp</label><span class="readout" id="warpOut"></span></div>
+      <div class="field" data-ctl="warp"><div class="field-head"><label for="warp">Warp</label><span class="readout" id="warpOut"></span></div>
         <div class="slider"><input type="range" id="warp" min="0" max="1" step="0.01"></div></div>
-      <div class="field"><div class="field-head"><label for="soft">Softness</label><span class="readout" id="softOut"></span></div>
+      <div class="field" data-ctl="soft"><div class="field-head"><label for="soft">Softness</label><span class="readout" id="softOut"></span></div>
         <div class="slider"><input type="range" id="soft" min="0" max="1" step="0.01"></div></div>
-      <div class="field"><div class="field-head"><label for="detail">Detail</label><span class="readout" id="detailOut"></span></div>
-        <div class="slider"><input type="range" id="detail" min="1" max="8" step="1"></div></div>
+      <div class="field" data-ctl="detail"><div class="field-head"><label for="detail">Detail</label><span class="readout" id="detailOut"></span></div>
+        <div class="slider"><input type="range" id="detail" min="1" max="4" step="1"></div></div>
     </section>
 
     <section class="group">
@@ -346,7 +346,7 @@ const structBtns = HM.STRUCTURES.map(st => {
 function structurePreset(id, base) {
   const st = HM.structure(id), R = st.rand, mid = ([a, b]) => Math.round((a + b) / 2 * 100) / 100;
   return { ...base, structure:id, count:Math.round(mid(R.count)), zoom:mid(R.zoom), warp:mid(R.warp),
-           soft:mid(R.soft), shape:mid(R.shape), coverage:mid(R.coverage), rotation:0 };
+           soft:mid(R.soft), shape:mid(R.shape), coverage:mid(R.coverage), detail:2, rotation:0 };
 }
 function switchStructure(id) {
   if (id === state.structure) return;
@@ -372,6 +372,7 @@ function syncControls() {
   $('count').min = st.count[0]; $('count').max = st.count[1];
   sliders.count.set(state.count);
   $('shapeLabel').textContent = st.shape;
+  document.querySelectorAll('[data-ctl]').forEach(f => { f.hidden = !st.controls.includes(f.dataset.ctl); });
   invertT.set(state.invert);
   structBtns.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.id === state.structure)));
   palBtns.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.id === state.palette)));
@@ -448,7 +449,7 @@ try {
   thumbR = HM.createRenderer(tc, { preserve:true });
 } catch (e) {
   const p = document.createElement('p'); p.className = 'err';
-  p.textContent = 'This browser could not start WebGL, which the Heatmap needs. Try a current version of Chrome, Safari, Edge or Firefox. (' + e.message + ')';
+  p.textContent = 'This browser could not start WebGL 2, which the Heatmap needs. Try a current version of Chrome, Safari, Edge or Firefox. (' + e.message + ')';
   $('wrap').replaceChildren(p);
   $('exportBtn').disabled = true;
 }

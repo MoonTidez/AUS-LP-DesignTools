@@ -23,11 +23,14 @@ Each structure is a different idea for where the heat sits:
 
 | Structure | Idea |
 |-----------|------|
-| **Clouds**  | Domain-warped vapour masses — the IGNITE 2026 look. |
-| **Stars**   | Four-point flares with long, bending arms — the IGNITE 2027 look. |
-| **Ribbons** | Flowing bands of heat, like silk or a sound wave. |
-| **Orbits**  | Glowing bodies with tilted orbital rings. |
+| **Clouds**  | Billowing vapour masses spread across the frame — the IGNITE 2026 look. |
+| **Stars**   | Long straight streaks that cross, with rounded corners where they meet — the IGNITE 2027 starbursts. |
+| **Ribbons** | Flowing bands of heat that swell thick and pinch thin. |
+| **Orbits**  | Tilted orbital rings around a dark centre. |
 | **Plumes**  | Rising exhaust plumes — liftoff from the pad. |
+
+The picture is drawn as crisp shapes, then blurred with a real Gaussian blur
+and gradient-mapped, so every edge is smooth at any size.
 
 ### Palettes
 
@@ -47,8 +50,9 @@ Four thermal gradient maps, usable with any structure. **Invert heat** flips any
 2. **New seed** (`S`) keeps every setting and changes only the layout.
    The arrows (`←` `→`) step back and forward through what you've generated.
 3. Fine-tune with the sliders:
-   - **Shape**: elements, a per-structure shape control, scale, rotation,
-     warp (how much the field bends), softness and detail.
+   - **Shape**: elements, a per-structure shape control (billow, corner
+     rounding, waviness, arc gaps or spread), scale, rotation and softness.
+     Some structures also have warp (a gentle bend), and Clouds has detail.
    - **Heat**: coverage (how much of the frame is warm), contrast, heat bias
      (pushes colours towards the hot or cold end) and grain.
 4. Choose **Print** or **Digital** under Export:
