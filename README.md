@@ -24,7 +24,7 @@ Each structure is a different idea for where the heat sits:
 | Structure | Idea |
 |-----------|------|
 | **Clouds**  | Billowing vapour masses spread across the frame — the IGNITE 2026 look. |
-| **Stars**   | Long straight streaks that cross, with rounded corners where they meet — the IGNITE 2027 starbursts. |
+| **Stars**   | Long straight streaks that cross, with rounded corners where they meet — the IGNITE 2027 starbursts. Each streak thickens towards you and thins as it recedes, for a sense of depth. |
 | **Ribbons** | Flowing bands of heat that swell thick and pinch thin. |
 | **Orbits**  | Tilted orbital rings around a dark centre. |
 | **Plumes**  | Rising exhaust plumes — liftoff from the pad. |
