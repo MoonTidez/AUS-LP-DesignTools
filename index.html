@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Launchpad Design Tools</title>
+<link rel="icon" href="assets/logos/lp-brandmark-primary-white.svg" type="image/svg+xml">
+<link rel="stylesheet" href="lib/lp.css">
+<style>
+/* Home only — shared styles live in lib/lp.css. */
+.landing{max-width:1120px;margin:0 auto;padding:var(--space-6) var(--space-5) 96px}
+.hero{display:grid;grid-template-columns:1fr auto;align-items:end;gap:var(--space-5);margin-bottom:var(--space-6)}
+.eyebrow{margin:0 0 var(--space-3);font-family:var(--font-mono);font-size:11px;font-weight:500;letter-spacing:.12em;text-transform:uppercase;color:var(--color-muted)}
+.hero h1{margin:0;font-size:clamp(40px,6vw,72px);font-weight:600;line-height:.98;letter-spacing:-.035em}
+.hero h1 span{background:var(--kufic-teal);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lede{margin:var(--space-4) 0 0;font-size:15px;color:var(--color-muted);max-width:52ch}
+.hero .mark{width:112px;height:112px;opacity:.9}
+
+.section-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:var(--space-3);
+  font-family:var(--font-mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--color-muted)}
+
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--space-3)}
+.card{
+  position:relative;display:flex;flex-direction:column;overflow:hidden;
+  border:1px solid var(--color-line);border-radius:10px;background:var(--color-surface);
+  color:var(--color-text);text-decoration:none;
+  transition:border-color var(--dur) var(--ease),transform var(--dur) var(--ease);
+}
+.card:hover{border-color:var(--color-muted);transform:translateY(-2px)}
+.card:focus-visible{outline:2px solid var(--color-accent);outline-offset:2px}
+.card .thumb{display:block;width:100%;aspect-ratio:4/3;background:var(--color-sunk)}
+.card .body{display:flex;flex-direction:column;gap:var(--space-2);padding:var(--space-4);flex:1}
+.card .kind{display:flex;gap:var(--space-2);font-family:var(--font-mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--color-muted)}
+.card .kind em{font-style:normal;color:var(--color-accent)}
+.card .name{font-size:24px;font-weight:600;letter-spacing:-.02em;line-height:1.1}
+.card .blurb{font-size:13px;color:var(--color-muted);flex:1}
+.card .go{margin-top:var(--space-2);font-family:var(--font-mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--color-text)}
+.card.soon{border-style:dashed;background:transparent;pointer-events:none}
+.card.soon .thumb{background:repeating-linear-gradient(135deg,transparent 0 10px,rgba(136,138,158,.06) 10px 11px)}
+.card.soon .name{color:var(--color-faint)}
+
+.foot{margin-top:var(--space-5);font-family:var(--font-mono);font-size:11px;color:var(--color-faint)}
+
+@media (max-width:860px){
+  .landing{padding:var(--space-5) var(--space-4) 80px}
+  .hero{grid-template-columns:1fr}
+  .hero .mark{display:none}
+  .cards{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+
+<header class="masthead"></header>
+
+<main class="landing">
+  <section class="hero">
+    <div>
+      <p class="eyebrow">Launchpad · American University of Sharjah</p>
+      <h1>Design <span>Tools</span></h1>
+      <p class="lede">Generators for Launchpad assets. Pick a tool, make something, export it. Everything runs in your browser — nothing is uploaded.</p>
+    </div>
+    <img class="mark" src="assets/logos/lp-brandmark-primary-white.svg" alt="">
+  </section>
+
+  <div class="section-head"><span>Tools</span><span id="toolCount"></span></div>
+  <div class="cards" id="cards"></div>
+  <p class="foot">Inside a tool, the tabs in the top bar switch tools and the Launchpad wordmark brings you back here.</p>
+</main>
+
+<script src="lib/licences.js"></script>
+<script src="lib/lp.js"></script>
+<script src="lib/png.js"></script>
+<script src="lib/heatmap.js"></script>
+<script>
+LP.masthead('', '');
+LP.initLicences();
+
+const cards = LP.$('cards');
+LP.TOOLS.forEach(t => {
+  const a = document.createElement('a');
+  a.className = 'card'; a.href = t.href;
+  const thumb = document.createElement('canvas'); thumb.className = 'thumb';
+  thumb.width = 640; thumb.height = 480; thumb.dataset.tool = t.href;
+  const body = document.createElement('span'); body.className = 'body';
+  const kind = document.createElement('span'); kind.className = 'kind'; kind.textContent = t.kind;
+  if (t.event) { const e = document.createElement('em'); e.textContent = t.event; kind.appendChild(e); }
+  const name = document.createElement('span'); name.className = 'name'; name.textContent = t.name;
+  const blurb = document.createElement('span'); blurb.className = 'blurb'; blurb.textContent = t.blurb;
+  const go = document.createElement('span'); go.className = 'go'; go.textContent = 'Open tool →';
+  body.append(kind, name, blurb, go);
+  a.append(thumb, body);
+  cards.appendChild(a);
+});
+// Placeholder so the grid reads as a growing set.
+const soon = document.createElement('div');
+soon.className = 'card soon'; soon.setAttribute('aria-hidden', 'true');
+soon.innerHTML = '<span class="thumb"></span><span class="body"><span class="kind">Next</span><span class="name">More tools soon</span><span class="blurb">New generators land here as Launchpad events need them.</span></span>';
+cards.appendChild(soon);
+LP.$('toolCount').textContent = LP.TOOLS.length + (LP.TOOLS.length === 1 ? ' tool' : ' tools');
+
+// Live Heatmap thumbnail: a fresh random design on every visit.
+const hc = document.querySelector('canvas[data-tool="heatmap/"]');
+if (hc && window.HM) {
+  try {
+    const r = HM.createRenderer(hc, { preserve:true });
+    const s = HM.randomize(HM.defaults());
+    r.render(s, hc.width, hc.height);
+  } catch (e) { /* no WebGL: leave the plain thumbnail */ }
+}
+</script>
+</body>
+</html>

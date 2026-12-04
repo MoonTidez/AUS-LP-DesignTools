@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Heatmap — Launchpad Design Tools</title>
+<link rel="icon" href="../assets/logos/lp-brandmark-primary-white.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/lp.css">
+<style>
+/* Heatmap only — shared styles live in lib/lp.css. */
+.gen-main{width:100%;height:42px;font-size:13px}
+.gen-row{display:flex;gap:var(--space-2);margin-top:var(--space-2)}
+.gen-row .input{text-align:center}
+.gen-checks{display:flex;gap:var(--space-4);margin-top:var(--space-3)}
+
+.structs{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.struct{
+  display:flex;flex-direction:column;gap:6px;padding:0;border:0;background:none;cursor:pointer;
+  color:var(--color-muted);text-align:left;font-size:11px;
+}
+.struct canvas{
+  display:block;width:100%;aspect-ratio:3/4;border-radius:var(--radius-sm);
+  outline:1px solid var(--color-line);outline-offset:0;background:var(--color-sunk);
+  transition:outline-color var(--dur) var(--ease);
+}
+.struct:hover{color:var(--color-text)}
+.struct:hover canvas{outline-color:var(--color-muted)}
+.struct[aria-pressed=true]{color:var(--color-text)}
+.struct[aria-pressed=true] canvas{outline:2px solid var(--color-text);outline-offset:2px}
+.struct:focus-visible{outline:none}
+.struct:focus-visible canvas{outline:2px solid var(--color-accent);outline-offset:2px}
+.struct-note{margin-top:var(--space-2);font-size:11px;color:var(--color-faint);min-height:16px}
+
+.palettes{display:flex;flex-direction:column;gap:6px;margin-bottom:var(--space-3)}
+.pal{
+  display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px var(--space-3);
+  padding:8px 10px;border:1px solid var(--color-line);border-radius:var(--radius);
+  background:transparent;cursor:pointer;text-align:left;color:var(--color-text);
+}
+.pal:hover{border-color:var(--color-line-strong);background:var(--color-raised)}
+.pal[aria-pressed=true]{border-color:var(--color-text);background:var(--color-raised)}
+.pal:focus-visible{outline:2px solid var(--color-accent);outline-offset:1px}
+.pal .bar{grid-column:1 / -1;height:14px;border-radius:3px}
+.pal .nm{font-size:12px}
+.pal .nt{font-family:var(--font-mono);font-size:10px;color:var(--color-faint);text-transform:uppercase;letter-spacing:.06em}
+
+.export-sizes{margin-top:var(--space-3);display:flex;flex-direction:column;gap:var(--space-3)}
+.spec{
+  display:flex;justify-content:space-between;gap:var(--space-2);flex-wrap:wrap;
+  padding:var(--space-2) var(--space-3);border-radius:var(--radius-sm);background:var(--color-sunk);
+  font-family:var(--font-mono);font-size:11px;color:var(--color-muted);font-variant-numeric:tabular-nums;
+}
+.spec b{font-weight:500;color:var(--color-text)}
+.export-btn{width:100%;height:42px;margin-top:var(--space-3)}
+.progress{height:3px;margin-top:var(--space-2);background:var(--color-line);border-radius:2px;overflow:hidden}
+.progress i{display:block;height:100%;width:0;background:var(--kufic-teal);transition:width 120ms linear}
+.export-msg{margin-top:var(--space-2);font-size:11px;color:var(--color-muted);min-height:16px}
+.panel .group:last-child{padding-bottom:64px}
+
+/* ---- stage ---- */
+.stage{position:relative;display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--color-sunk)}
+.stage-bar{
+  flex:none;display:flex;align-items:center;gap:var(--space-3);height:44px;padding:0 var(--space-4);
+  border-bottom:1px solid var(--color-line);font-family:var(--font-mono);font-size:11px;color:var(--color-muted);
+  text-transform:uppercase;letter-spacing:.06em;white-space:nowrap;overflow:hidden;
+}
+.stage-bar b{color:var(--color-text);font-weight:500}
+.stage-bar .spacer{flex:1}
+.stage-bar .btn{height:28px;font-family:var(--font-mono);font-size:10px;letter-spacing:.06em;text-transform:uppercase}
+.canvas-wrap{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:var(--space-5)}
+#view{display:block;box-shadow:0 0 0 1px rgba(255,255,255,.06),0 24px 60px rgba(0,0,0,.55)}
+.err{max-width:44ch;text-align:center;color:var(--color-muted)}
+.keys{position:absolute;left:var(--space-4);bottom:var(--space-3);font-family:var(--font-mono);font-size:10px;color:var(--color-faint);letter-spacing:.04em}
+.keys kbd{font-family:inherit;color:var(--color-muted);border:1px solid var(--color-line-strong);border-radius:3px;padding:0 4px;margin-right:3px}
+
+@media (max-width:860px){
+  .stage{order:1;height:70vh;height:70svh}
+  .canvas-wrap{padding:var(--space-3)}
+  .keys{display:none}
+}
+</style>
+</head>
+<body>
+
+<header class="masthead"></header>
+
+<div class="app">
+  <aside class="panel" aria-label="Controls">
+
+    <section class="group">
+      <h2>Generate <span class="hint">IGNITE backgrounds</span></h2>
+      <button class="btn primary gen-main" id="randomize" type="button">Randomize <kbd>R</kbd></button>
+      <div class="gen-row">
+        <button class="btn icon" id="histBack" type="button" aria-label="Previous design" title="Previous design (←)">&#8592;</button>
+        <input class="input" id="seed" type="number" min="1" max="99999" step="1" aria-label="Seed" title="Seed — same seed and settings, same picture">
+        <button class="btn icon" id="histFwd" type="button" aria-label="Next design" title="Next design (→)">&#8594;</button>
+        <button class="btn" id="newSeed" type="button" title="New layout, same settings (S)">New seed</button>
+      </div>
+      <div class="gen-checks">
+        <label class="check"><input type="checkbox" id="keepStructure"> Keep structure</label>
+        <label class="check"><input type="checkbox" id="keepPalette"> Keep palette</label>
+      </div>
+    </section>
+
+    <section class="group">
+      <h2>Structure</h2>
+      <div class="structs" id="structs" role="group" aria-label="Structure"></div>
+      <p class="struct-note" id="structNote"></p>
+    </section>
+
+    <section class="group">
+      <h2>Palette</h2>
+      <div class="palettes" id="palettes" role="group" aria-label="Palette"></div>
+      <div class="toggle"><label for="invert">Invert heat</label><button class="switch" id="invert" type="button" aria-pressed="false"></button></div>
+    </section>
+
+    <section class="group">
+      <h2>Shape</h2>
+      <div class="field"><div class="field-head"><label for="count">Elements</label><span class="readout" id="countOut"></span></div>
+        <div class="slider"><input type="range" id="count" min="1" max="12" step="1"></div></div>
+      <div class="field"><div class="field-head"><label for="shape" id="shapeLabel">Shape</label><span class="readout" id="shapeOut"></span></div>
+        <div class="slider"><input type="range" id="shape" min="0" max="1" step="0.01"></div></div>
+      <div class="field"><div class="field-head"><label for="zoom">Scale</label><span class="readout" id="zoomOut"></span></div>
+        <div class="slider"><input type="range" id="zoom" min="0.4" max="2.5" step="0.01"></div></div>
+      <div class="field"><div class="field-head"><label for="rotation">Rotation</label><span class="readout" id="rotationOut"></span></div>
+        <div class="slider"><input type="range" id="rotation" min="-180" max="180" step="1"></div></div>
+      <div class="field"><div class="field-head"><label for="warp">Warp</label><span class="readout" id="warpOut"></span></div>
+        <div class="slider"><input type="range" id="warp" min="0" max="1" step="0.01"></div></div>
+      <div class="field"><div class="field-head"><label for="soft">Softness</label><span class="readout" id="softOut"></span></div>
+        <div class="slider"><input type="range" id="soft" min="0" max="1" step="0.01"></div></div>
+      <div class="field"><div class="field-head"><label for="detail">Detail</label><span class="readout" id="detailOut"></span></div>
+        <div class="slider"><input type="range" id="detail" min="1" max="8" step="1"></div></div>
+    </section>
+
+    <section class="group">
+      <h2>Heat</h2>
+      <div class="field"><div class="field-head"><label for="coverage">Coverage</label><span class="readout" id="coverageOut"></span></div>
+        <div class="slider"><input type="range" id="coverage" min="0" max="1" step="0.01"></div></div>
+      <div class="field"><div class="field-head"><label for="contrast">Contrast</label><span class="readout" id="contrastOut"></span></div>
+        <div class="slider"><input type="range" id="contrast" min="0" max="1" step="0.01"></div></div>
+      <div class="field"><div class="field-head"><label for="heat">Heat bias</label><span class="readout" id="heatOut"></span></div>
+        <div class="slider"><input type="range" id="heat" min="0" max="1" step="0.01"></div></div>
+      <div class="field"><div class="field-head"><label for="grain">Grain</label><span class="readout" id="grainOut"></span></div>
+        <div class="slider"><input type="range" id="grain" min="0" max="1" step="0.01"></div></div>
+    </section>
+
+    <section class="group">
+      <h2>Export</h2>
+      <div class="seg" id="medium">
+        <button type="button" data-v="print" aria-pressed="true">Print</button>
+        <button type="button" data-v="digital" aria-pressed="false">Digital</button>
+      </div>
+
+      <div class="export-sizes" id="printOpts">
+        <div>
+          <label class="sublabel" for="paper">Paper size</label>
+          <select class="select-native" id="paper"></select>
+        </div>
+        <div class="row" id="customMM" hidden>
+          <div><label class="sublabel" for="mmW">Width</label><div class="unit-input"><input class="input" id="mmW" type="number" min="10" max="2000" step="1" value="500"><span>mm</span></div></div>
+          <div><label class="sublabel" for="mmH">Height</label><div class="unit-input"><input class="input" id="mmH" type="number" min="10" max="2000" step="1" value="700"><span>mm</span></div></div>
+        </div>
+        <div id="orientWrap">
+          <span class="sublabel">Orientation</span>
+          <div class="seg" id="orient">
+            <button type="button" data-v="portrait" aria-pressed="true">Portrait</button>
+            <button type="button" data-v="landscape" aria-pressed="false">Landscape</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="export-sizes" id="digitalOpts" hidden>
+        <p class="sublabel" style="margin:0">Enter the width and height in pixels.</p>
+        <div class="row">
+          <div><label class="sublabel" for="pxW">Width</label><div class="unit-input"><input class="input" id="pxW" type="number" min="16" max="20000" step="1" value="1080"><span>px</span></div></div>
+          <div><label class="sublabel" for="pxH">Height</label><div class="unit-input"><input class="input" id="pxH" type="number" min="16" max="20000" step="1" value="1350"><span>px</span></div></div>
+        </div>
+      </div>
+
+      <div class="spec" id="spec" style="margin-top:var(--space-3)"></div>
+      <div class="notice" id="sizeWarn" hidden style="margin-top:var(--space-2)"></div>
+      <button class="btn primary export-btn" id="exportBtn" type="button">Export PNG</button>
+      <div class="progress" id="progress" hidden><i id="progressBar"></i></div>
+      <div class="export-msg" id="exportMsg" aria-live="polite"></div>
+    </section>
+  </aside>
+
+  <main class="stage">
+    <div class="stage-bar">
+      <span id="capStructure"></span><span>·</span><span id="capPalette"></span><span>·</span><span id="capSeed"></span>
+      <span class="spacer"></span>
+      <span id="capSize"></span>
+      <button class="btn" id="copyLink" type="button" title="Copy a link that reopens this exact design">Copy link</button>
+    </div>
+    <div class="canvas-wrap" id="wrap"><canvas id="view" aria-label="Heatmap preview"></canvas></div>
+    <div class="keys"><kbd>R</kbd>randomize &nbsp; <kbd>S</kbd>new seed &nbsp; <kbd>←</kbd><kbd>→</kbd>history</div>
+  </main>
+</div>
+
+<script src="../lib/licences.js"></script>
+<script src="../lib/lp.js"></script>
+<script src="../lib/png.js"></script>
+<script src="../lib/heatmap.js"></script>
+<script>
+(() => {
+const $ = LP.$;
+LP.masthead('../', 'heatmap/');
+LP.initLicences();
+
+/* ---- sizes ---------------------------------------------------------------- */
+const PAPER = [
+  ['A0', 841, 1189], ['A1', 594, 841], ['A2', 420, 594], ['A3', 297, 420],
+  ['A4', 210, 297], ['A5', 148, 210], ['A6', 105, 148]
+];
+const DPI = 300;
+const mmToPx = mm => Math.round(mm / 25.4 * DPI);
+const MAX_SIDE = 20000;
+
+const out = { medium:'print', paper:'A3', orient:'portrait' };
+PAPER.forEach(([n, w, h]) => $('paper').add(new Option(`${n} — ${w} × ${h} mm`, n)));
+$('paper').add(new Option('Custom size (mm)', 'custom'));
+$('paper').value = out.paper;
+
+const clampInt = (v, lo, hi, dflt) => { v = Math.round(+v); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : dflt; };
+
+/* Export size in px plus a label and dpi. */
+function exportSize() {
+  if (out.medium === 'digital') {
+    const w = clampInt($('pxW').value, 16, MAX_SIDE, 1080), h = clampInt($('pxH').value, 16, MAX_SIDE, 1350);
+    return { w, h, dpi:72, label:`${w}x${h}`, desc:`${w} × ${h} px` };
+  }
+  let wmm, hmm, name;
+  if (out.paper === 'custom') {
+    wmm = clampInt($('mmW').value, 10, 1690, 500); hmm = clampInt($('mmH').value, 10, 1690, 700);
+    name = 'Custom';
+  } else {
+    const p = PAPER.find(p => p[0] === out.paper);
+    [name, wmm, hmm] = p;
+    if (out.orient === 'landscape') [wmm, hmm] = [hmm, wmm];
+  }
+  const w = mmToPx(wmm), h = mmToPx(hmm);
+  return { w, h, dpi:DPI, wmm, hmm, label: out.paper === 'custom' ? `${wmm}x${hmm}mm` : `${name}-${out.orient}`,
+           desc:`${name} ${wmm} × ${hmm} mm` };
+}
+
+function updateSpec() {
+  const s = exportSize();
+  const mp = s.w * s.h / 1e6;
+  $('spec').innerHTML = '';
+  const left = document.createElement('span');
+  left.innerHTML = `<b>${s.w.toLocaleString()} × ${s.h.toLocaleString()}</b> px`;
+  const right = document.createElement('span');
+  right.textContent = `${s.dpi} dpi · ${mp.toFixed(mp < 10 ? 1 : 0)} MP`;
+  $('spec').append(left, right);
+  $('capSize').textContent = s.desc;
+  const warn = $('sizeWarn');
+  if (mp > 60) {
+    warn.hidden = false;
+    warn.textContent = `Large export (${Math.round(mp)} MP). It renders in strips and may take several seconds — keep this tab open until the download starts.`;
+  } else warn.hidden = true;
+  layout();
+}
+
+/* ---- state, history, URL -------------------------------------------------- */
+let state = HM.defaults();
+const history = [];
+let hIndex = -1;
+
+function encodeState(s) {
+  const json = JSON.stringify(s);
+  return btoa(unescape(encodeURIComponent(json))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function decodeState(str) {
+  try {
+    const json = decodeURIComponent(escape(atob(str.replace(/-/g, '+').replace(/_/g, '/'))));
+    const s = JSON.parse(json), d = HM.defaults();
+    const outS = {};
+    for (const k of Object.keys(d)) outS[k] = (k in s && typeof s[k] === typeof d[k]) ? s[k] : d[k];
+    outS.structure = HM.structure(outS.structure).id;
+    outS.palette = HM.palette(outS.palette).id;
+    return outS;
+  } catch (e) { return null; }
+}
+let urlTimer = 0;
+function syncURL() {
+  clearTimeout(urlTimer);
+  urlTimer = setTimeout(() => {
+    try { history.length && window.history.replaceState(null, '', '#d=' + encodeState(state)); } catch (e) {}
+  }, 250);
+}
+
+function push(s) {
+  history.splice(hIndex + 1);
+  history.push({ ...s });
+  if (history.length > 200) history.shift();
+  hIndex = history.length - 1;
+  apply(s);
+}
+function apply(s) {
+  state = { ...s };
+  syncControls();
+  draw();
+  syncURL();
+}
+/* Slider edits change the current history entry rather than adding one. */
+function tweak(patch) {
+  Object.assign(state, patch);
+  if (hIndex >= 0) history[hIndex] = { ...state };
+  draw();
+  syncURL();
+  updateCaption();
+}
+
+/* ---- controls ------------------------------------------------------------- */
+const pct = v => Math.round(v * 100) + '%';
+const sliders = {
+  count:    LP.slider('count',    v => String(v),        v => tweak({ count:v })),
+  shape:    LP.slider('shape',    pct,                   v => tweak({ shape:v })),
+  zoom:     LP.slider('zoom',     v => v.toFixed(2) + '×', v => tweak({ zoom:v })),
+  rotation: LP.slider('rotation', v => v + '°',          v => tweak({ rotation:v })),
+  warp:     LP.slider('warp',     pct,                   v => tweak({ warp:v })),
+  soft:     LP.slider('soft',     pct,                   v => tweak({ soft:v })),
+  detail:   LP.slider('detail',   v => String(v),        v => tweak({ detail:v })),
+  coverage: LP.slider('coverage', pct,                   v => tweak({ coverage:v })),
+  contrast: LP.slider('contrast', pct,                   v => tweak({ contrast:v })),
+  heat:     LP.slider('heat',     pct,                   v => tweak({ heat:v })),
+  grain:    LP.slider('grain',    pct,                   v => tweak({ grain:v }))
+};
+const invertT = LP.toggle('invert', on => { tweak({ invert:on }); renderThumbs(); });
+
+// Structure tiles, each with a small live thumbnail.
+const structBtns = HM.STRUCTURES.map(st => {
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'struct'; b.dataset.id = st.id;
+  b.setAttribute('aria-pressed', 'false');
+  b.title = st.blurb;
+  const c = document.createElement('canvas'); c.width = 96; c.height = 128;
+  const t = document.createElement('span'); t.textContent = st.name;
+  b.append(c, t);
+  b.addEventListener('click', () => switchStructure(st.id));
+  $('structs').appendChild(b);
+  return b;
+});
+
+// Mid-range settings for a structure, so a switch always lands on a good look.
+function structurePreset(id, base) {
+  const st = HM.structure(id), R = st.rand, mid = ([a, b]) => Math.round((a + b) / 2 * 100) / 100;
+  return { ...base, structure:id, count:Math.round(mid(R.count)), zoom:mid(R.zoom), warp:mid(R.warp),
+           soft:mid(R.soft), shape:mid(R.shape), coverage:mid(R.coverage), rotation:0 };
+}
+function switchStructure(id) {
+  if (id === state.structure) return;
+  push(structurePreset(id, state));
+}
+
+const palBtns = HM.PALETTES.map(p => {
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'pal'; b.dataset.id = p.id;
+  b.setAttribute('aria-pressed', 'false');
+  const bar = document.createElement('span'); bar.className = 'bar'; bar.style.background = HM.cssGradient(p.id);
+  const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = p.name;
+  const nt = document.createElement('span'); nt.className = 'nt'; nt.textContent = p.note;
+  b.append(bar, nm, nt);
+  b.addEventListener('click', () => { if (p.id !== state.palette) { tweak({ palette:p.id }); syncControls(); renderThumbs(); } });
+  $('palettes').appendChild(b);
+  return b;
+});
+
+function syncControls() {
+  const st = HM.structure(state.structure);
+  for (const k of Object.keys(sliders)) sliders[k].set(state[k]);
+  $('count').min = st.count[0]; $('count').max = st.count[1];
+  sliders.count.set(state.count);
+  $('shapeLabel').textContent = st.shape;
+  invertT.set(state.invert);
+  structBtns.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.id === state.structure)));
+  palBtns.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.id === state.palette)));
+  $('structNote').textContent = st.blurb + (st.note ? ` Built from ${st.note}.` : '');
+  $('seed').value = state.seed;
+  $('histBack').disabled = hIndex <= 0;
+  $('histFwd').disabled = hIndex >= history.length - 1;
+  updateCaption();
+}
+function updateCaption() {
+  $('capStructure').innerHTML = '';
+  const b = document.createElement('b'); b.textContent = HM.structure(state.structure).name;
+  $('capStructure').appendChild(b);
+  $('capPalette').textContent = HM.palette(state.palette).name + (state.invert ? ' (inverted)' : '');
+  $('capSeed').textContent = 'Seed ' + state.seed;
+}
+
+const keep = () => ({ keepStructure:$('keepStructure').checked, keepPalette:$('keepPalette').checked });
+function randomize() { push(HM.randomize(state, keep())); renderThumbs(); }
+function newSeed() { push({ ...state, seed:Math.floor(Math.random() * 99999) + 1 }); }
+function back() { if (hIndex > 0) { hIndex--; apply(history[hIndex]); renderThumbs(); } }
+function fwd() { if (hIndex < history.length - 1) { hIndex++; apply(history[hIndex]); renderThumbs(); } }
+
+$('randomize').onclick = randomize;
+$('newSeed').onclick = newSeed;
+$('histBack').onclick = back;
+$('histFwd').onclick = fwd;
+$('seed').addEventListener('change', () => {
+  const v = clampInt($('seed').value, 1, 99999, state.seed);
+  push({ ...state, seed:v });
+});
+
+document.addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const tag = (e.target.tagName || '').toLowerCase();
+  if (tag === 'input' || tag === 'select' || tag === 'textarea') return;
+  if (!$('licOverlay') || $('licOverlay').hidden) {
+    if (e.key === 'r' || e.key === 'R') { e.preventDefault(); randomize(); }
+    else if (e.key === 's' || e.key === 'S') { e.preventDefault(); newSeed(); }
+    else if (e.key === 'ArrowLeft' && tag !== 'button' || e.key === '[') { e.preventDefault(); back(); }
+    else if (e.key === 'ArrowRight' && tag !== 'button' || e.key === ']') { e.preventDefault(); fwd(); }
+  }
+});
+
+$('copyLink').onclick = async () => {
+  const url = location.href.split('#')[0] + '#d=' + encodeState(state);
+  try { await navigator.clipboard.writeText(url); $('copyLink').textContent = 'Copied'; }
+  catch (e) { window.prompt('Copy this link:', url); }
+  setTimeout(() => { $('copyLink').textContent = 'Copy link'; }, 1400);
+};
+
+/* Export controls */
+LP.segment('medium', v => {
+  out.medium = v;
+  $('printOpts').hidden = v !== 'print';
+  $('digitalOpts').hidden = v !== 'digital';
+  updateSpec();
+});
+LP.segment('orient', v => { out.orient = v; updateSpec(); });
+$('paper').addEventListener('change', () => {
+  out.paper = $('paper').value;
+  $('customMM').hidden = out.paper !== 'custom';
+  $('orientWrap').hidden = out.paper === 'custom';
+  updateSpec();
+});
+['mmW', 'mmH', 'pxW', 'pxH'].forEach(id => $(id).addEventListener('input', updateSpec));
+
+/* ---- rendering ------------------------------------------------------------ */
+const view = $('view');
+let renderer = null, thumbR = null;
+try {
+  renderer = HM.createRenderer(view);
+  const tc = document.createElement('canvas'); tc.width = 96; tc.height = 128;
+  thumbR = HM.createRenderer(tc, { preserve:true });
+} catch (e) {
+  const p = document.createElement('p'); p.className = 'err';
+  p.textContent = 'This browser could not start WebGL, which the Heatmap needs. Try a current version of Chrome, Safari, Edge or Firefox. (' + e.message + ')';
+  $('wrap').replaceChildren(p);
+  $('exportBtn').disabled = true;
+}
+
+let raf = 0;
+function draw() {
+  if (!renderer || raf) return;
+  raf = requestAnimationFrame(() => {
+    raf = 0;
+    renderer.render(state, view.width, view.height);
+  });
+}
+
+/* Fit the preview to the stage at the export aspect ratio. */
+function layout() {
+  const s = exportSize();
+  const wrap = $('wrap');
+  const cs = getComputedStyle(wrap);
+  const aw = wrap.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  const ah = wrap.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+  if (aw <= 0 || ah <= 0) return;
+  const k = Math.min(aw / s.w, ah / s.h);
+  const cw = Math.max(1, Math.floor(s.w * k)), ch = Math.max(1, Math.floor(s.h * k));
+  view.style.width = cw + 'px'; view.style.height = ch + 'px';
+  let dpr = Math.min(2, window.devicePixelRatio || 1);
+  if (cw * ch * dpr * dpr > 4.2e6) dpr = Math.sqrt(4.2e6 / (cw * ch));
+  const bw = Math.round(cw * dpr), bh = Math.round(ch * dpr);
+  if (view.width !== bw || view.height !== bh) { view.width = bw; view.height = bh; }
+  draw();
+}
+new ResizeObserver(layout).observe($('wrap'));
+
+const THUMB_SEED = { clouds:2026, stars:2027, ribbons:311, orbits:808, plumes:1969 };
+function renderThumbs() {
+  if (!thumbR) return;
+  structBtns.forEach(b => {
+    const id = b.dataset.id;
+    const s = structurePreset(id, { ...HM.defaults(), palette:state.palette, invert:state.invert, seed:THUMB_SEED[id], grain:0 });
+    thumbR.render(s, 96, 128);
+    const ctx = b.querySelector('canvas').getContext('2d');
+    ctx.drawImage(thumbR.canvas, 0, 0);
+  });
+}
+
+/* ---- export --------------------------------------------------------------- */
+let exporting = false;
+$('exportBtn').onclick = async () => {
+  if (exporting || !renderer) return;
+  const s = exportSize();
+  const snap = { ...state };
+  exporting = true;
+  $('exportBtn').disabled = true;
+  $('progress').hidden = false; $('progressBar').style.width = '0%';
+  $('exportMsg').textContent = `Rendering ${s.w.toLocaleString()} × ${s.h.toLocaleString()} px…`;
+  const t0 = performance.now();
+  try {
+    const blob = await HM.exportPNG(snap, s.w, s.h, s.dpi, f => {
+      $('progressBar').style.width = (f * 100).toFixed(1) + '%';
+    });
+    const name = `lp-ignite-heatmap-${snap.structure}-${snap.palette}-${snap.seed}-${s.label}.png`.toLowerCase();
+    LP.download(blob, name);
+    const mb = blob.size / 1048576;
+    $('exportMsg').textContent = `Saved ${name} · ${mb.toFixed(mb < 10 ? 1 : 0)} MB · ${((performance.now() - t0) / 1000).toFixed(1)} s`;
+  } catch (e) {
+    console.error(e);
+    $('exportMsg').textContent = 'Export failed: ' + (e && e.message ? e.message : e) + ' Try a smaller size.';
+  } finally {
+    exporting = false;
+    $('exportBtn').disabled = false;
+    setTimeout(() => { $('progress').hidden = true; }, 800);
+  }
+};
+
+/* ---- boot ----------------------------------------------------------------- */
+const fromHash = /#d=([\w-]+)/.exec(location.hash);
+const initial = (fromHash && decodeState(fromHash[1])) || HM.defaults();
+push(initial);
+renderThumbs();
+updateSpec();
+})();
+</script>
+</body>
+</html>
